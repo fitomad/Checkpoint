@@ -5,7 +5,6 @@
 //  Created by Adolfo Vera Blasco on 15/6/24.
 //
 
-import Combine
 import Redis
 import Vapor
 
@@ -23,21 +22,23 @@ public final class LeakingBucket {
 	public let storage: Application.Redis
 	public let logging: Logger?
 	
-	private var cancellable: AnyCancellable?
 	private var keys = Set<String>()
-	
+    private var timer: Timer?
+
 	public init(configuration: () -> LeakingBucketConfiguration, storage: StorageAction, logging: LoggerAction? = nil) {
 		self.configuration = configuration()
 		self.storage = storage()
 		self.logging = logging?()
-		self.cancellable = startWindow(havingDuration: self.configuration.timeWindowDuration.inSeconds,
+		
+        self.timer = startWindow(havingDuration: self.configuration.timeWindowDuration.inSeconds,
 									   performing: resetWindow)
 	}
-	
-	deinit {
-		cancellable?.cancel()
-	}
-	
+    
+    deinit {
+        timer?.invalidate()
+        timer = nil
+    }
+    
 	private func preparaStorageFor(key: RedisKey) async {
 		do {
 			try await storage.set(key, to: 0).get()

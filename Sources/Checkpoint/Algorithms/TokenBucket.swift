@@ -5,7 +5,6 @@
 //  Created by Adolfo Vera Blasco on 15/6/24.
 //
 
-import Combine
 import Foundation
 @preconcurrency import Redis
 import Vapor
@@ -23,21 +22,22 @@ public final class TokenBucket {
 	public let storage: Application.Redis
 	public let logging: Logger?
 	
-	private var cancellable: AnyCancellable?
 	private var keys = Set<String>()
-	
+    private var timer: Timer?
+
 	public init(configuration: () -> TokenBucketConfiguration, storage: StorageAction, logging: LoggerAction? = nil) {
 		self.configuration = configuration()
 		self.storage = storage()
 		self.logging = logging?()
 		
-		self.cancellable = startWindow(havingDuration: self.configuration.refillTimeInterval.inSeconds,
+        self.timer = startWindow(havingDuration: self.configuration.refillTimeInterval.inSeconds,
 									   performing: resetWindow)
 	}
-	
-	deinit {
-		cancellable?.cancel()
-	}
+    
+    deinit {
+        timer?.invalidate()
+        timer = nil
+    }
 	
 	private func preparaStorageFor(key: RedisKey) async {
 		do {

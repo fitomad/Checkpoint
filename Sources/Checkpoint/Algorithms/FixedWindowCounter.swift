@@ -5,7 +5,6 @@
 //  Created by Adolfo Vera Blasco on 15/6/24.
 //
 
-import Combine
 import Redis
 import Vapor
 
@@ -25,30 +24,26 @@ public final class FixedWindowCounter {
 	// A logger set during Vapor initialization
 	public let logging: Logger?
 	
-	// The Combine Timer publishers
-	private var cancellable: AnyCancellable?
 	// Keys stored in a given time window
 	private var keys = Set<String>()
 	
-	/**
-	 
-	 
-	*/
+    private var timer: Timer?
+    
+    
 	public init(configuration: () -> FixedWindowCounterConfiguration, storage: StorageAction, logging: LoggerAction? = nil) {
 		self.configuration = configuration()
 		self.storage = storage()
 		self.logging = logging?()
 		
-		self.cancellable = startWindow(havingDuration: self.configuration.timeWindowDuration.inSeconds,
+        self.timer = startWindow(havingDuration: self.configuration.timeWindowDuration.inSeconds,
 									   performing: resetWindow)
 	}
+    
+    deinit {
+        timer?.invalidate()
+        timer = nil
+    }
 	
-	/**
-	 
-	*/
-	deinit {
-		cancellable?.cancel()
-	}
 }
 
 extension FixedWindowCounter: WindowBasedAlgorithm {
